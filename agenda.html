@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>Agenda di Giusy</title><meta name="robots" content="noindex,nofollow">
+<title>Agenda di Giusy</title><link rel="apple-touch-icon" href="icona-180.png"><link rel="icon" href="icona-192.png"><link rel="manifest" href="agenda.webmanifest"><meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#5c1f4c">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -87,12 +87,12 @@ form{display:grid;gap:16px}
 .mine{background:var(--cipria);padding:14px 18px;border-radius:6px;margin-bottom:34px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
 footer{border-top:1px solid var(--line);padding:22px 20px 40px}footer div{max-width:1020px;margin:auto;display:flex;gap:8px 22px;flex-wrap:wrap;justify-content:space-between;align-items:center}
 
-#sfondo{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--plum)}#sfondo[hidden]{display:none}
+#fatto{outline:none}#sfondo{position:fixed;inset:0;height:100vh;height:100lvh;z-index:-1;overflow:hidden;background:var(--plum)}#sfondo[hidden]{display:none}
 #sfondo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;animation:lavori 48s infinite backwards}
 #sfondo img:first-child{opacity:1;animation:none}
 @keyframes lavori{0%{opacity:0}3%,12.5%{opacity:1}15.5%,100%{opacity:0}}
 .cli main{padding:26px 12px 190px;min-height:85vh}.cli .flow{gap:26px}
-.cli .step,.cli .ok{background:#fbf7faf2;border-radius:10px;padding:24px 18px}.cli .step{align-self:start}.cli .mine{margin-bottom:26px}
+.cli .step,.cli .ok{background:#fbf7faf2;border-radius:10px;padding:24px 18px}.cli .step{align-self:start}.cli .mine{margin-bottom:12px}.cli .mine:last-of-type{margin-bottom:26px}
 .cli footer{background:var(--latte);border:0}
 @media(min-width:820px){.cli main{padding:40px 20px 220px}.cli .step,.cli .ok{padding:30px 32px}.cli .flow{gap:28px}}
 
@@ -118,6 +118,7 @@ input[type=time]::-webkit-calendar-picker-indicator{display:none}
 .sec{display:grid;gap:18px;max-width:640px}.sec+.sec{margin-top:46px}
 dialog{border:0;border-radius:10px;padding:24px 20px;width:min(480px,calc(100% - 24px));color:var(--ink);background:var(--latte)}
 dialog::backdrop{background:#2f1027b0}dialog>div{display:grid;gap:16px}
+.wait{animation:attesa .3s .9s backwards}@keyframes attesa{from{opacity:0}}
 #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:6px;font-weight:600;width:max-content;max-width:90vw;z-index:9}#toast:empty{display:none}
 </style>
 </head>
@@ -148,6 +149,7 @@ const eur = p => p == null || p === '' ? '' : Number(p).toLocaleString('it-IT', 
 const dur = m => m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '');
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)) } catch { } } };
 const MSG = { orario_occupato: 'Quell\'orario non è libero. Scegline un altro.', telefono_non_valido: 'Controlla il numero di telefono: sembra incompleto.', nome_mancante: 'Scrivi nome e cognome.', troppi_appuntamenti: 'Con questo numero ci sono già altri appuntamenti in programma. Scrivi a Giusy su Instagram per aggiungerne uno.', troppo_tardi: 'È troppo tardi per annullare da qui. Scrivi a Giusy su Instagram.', orari_non_validi: 'Controlla gli orari: ogni fascia deve finire dopo l\'inizio e non sovrapporsi alla precedente.', date_non_valide: 'La data di fine deve venire dopo quella di inizio.', servizio_non_trovato: 'Questo servizio non è più disponibile. Ricarica la pagina.', non_autorizzata: 'Questo account non può aprire l\'agenda.', login: 'Email o password non corrette.', sessione: 'Accesso scaduto. Entra di nuovo.' };
+const tokens = () => [].concat(store.get('giusy-mio') || []);
 const msg = e => MSG[e.message] || 'Qualcosa non ha funzionato. Controlla la connessione e riprova.';
 
 // ===== Database vero =====
@@ -171,7 +173,7 @@ const api = liveApi;
 
 // ===== Schermate =====
 const today = nowRome().day, first = s => s.slice(0, 8) + '01', nextM = (m, n) => { const d = D(m); d.setUTCMonth(d.getUTCMonth() + n); return S(d) }, last = m => add(nextM(m, 1), -1);
-const st = { view: PAGE === 'agenda' ? 'agenda' : 'cliente', info: null, sv: null, month: first(today), slots: {}, day: null, time: null, f: { nome: '', tel: '', note: '', solo: false }, err: '', done: null, mine: null, busy: false, tab: 'agenda', ad: null, aday: today, week: null };
+const st = { view: PAGE === 'agenda' ? 'agenda' : 'cliente', info: null, sv: null, month: first(today), slots: {}, day: null, time: null, f: { nome: '', tel: '', note: '', solo: false }, err: '', done: null, mine: [], load: false, busy: false, tab: 'agenda', ad: null, aday: today, week: null };
 function calendar(m, cell, min, max) {
   let h = '';
   for (let i = 1; i < dow(m); i++) h += '<span></span>';
@@ -185,7 +187,7 @@ function client() {
   const i = st.info, sv = i?.services.find(s => s.id === st.sv), l = st.slots[st.day] || [], am = l.filter(t => t < 780), pm = l.filter(t => t >= 780);
   const top = `<header class="top"><div><section><h1>Nail Care by Giusy</h1><p>Prenota il tuo appuntamento a Palagianello: scegli il servizio, il giorno e l'ora.</p></section></div></header>`;
   const foot = `<footer><div class="soft"><span>Palagianello (TA). Instagram: <a class="lnk" href="https://www.instagram.com/nailcareby_giusy/" target="_blank" rel="noopener">@nailcareby_giusy</a></span><button class="lnk" id="pv" data-a="privacy">Privacy</button></div></footer>`;
-  if (!i) return top + `<main><div class="step" style="max-width:480px"><p class="${st.err ? 'err' : 'soft'}">${st.err || 'Carico gli orari…'}</p></div></main>`;
+  if (!i) return top + `<main><div class="step${st.err ? '' : ' wait'}" style="max-width:480px"><p class="${st.err ? 'err' : 'soft'}">${st.err || 'Carico gli orari…'}</p></div></main>`;
   if (st.done) {
     const b = st.done, no = b.status === 'annullata';
     return top + `<main><div class="ok" id="fatto" tabindex="-1"><h2>${no ? 'Appuntamento annullato' : b.status === 'richiesta' ? 'Richiesta inviata' : 'Appuntamento confermato'}</h2>
@@ -193,11 +195,11 @@ function client() {
     ${no ? '<p>L\'orario è di nuovo libero.</p>' : `<p>${b.status === 'richiesta' ? 'Giusy deve ancora accettarla. Riapri questa pagina per vedere se è confermata.' : 'Fai uno screenshot, così hai giorno e indirizzo a portata di mano.'} Vieni senza accompagnatori.</p><p class="soft">${b.can_cancel ? `Puoi annullare da qui fino a ${i.cancel_hours} ore prima.` : 'Per annullare scrivi a Giusy su Instagram.'}</p>`}
     <p class="err" role="alert">${st.err}</p><div class="row"><button class="btn" id="again" data-a="again">${no ? 'Prenota un altro orario' : 'Torna alla pagina'}</button>${!no && b.can_cancel ? '<button class="alt danger" id="cx" data-a="cancel" style="min-height:50px">Annulla appuntamento</button>' : ''}</div></div></main>` + foot;
   }
-  return top + `<main>${st.mine ? `<div class="mine"><span>Hai un appuntamento: <b>${long(st.mine.day)}, ore ${hm(st.mine.start)}</b></span><button class="lnk" id="see" data-a="see">Vedi o annulla</button></div>` : ''}<div class="flow">
+  return top + `<main>${st.mine.map((b, k) => `<div class="mine"><span>${b.status === 'richiesta' ? 'Richiesta in attesa' : 'Hai un appuntamento'}: <b>${long(b.day)}, ore ${hm(b.start)}</b></span><button class="lnk" id="see${k || ''}" data-a="see" data-v="${k}">Vedi o annulla</button></div>`).join('')}<div class="flow">
   <section class="step"><h2>Che cosa facciamo?</h2><div class="sv">${i.services.map(s => `<button id="s${s.id}" data-a="service" data-v="${s.id}" aria-pressed="${st.sv === s.id}"><span><b>${esc(s.name)}</b><span>${dur(s.minutes)}</span></span><b>${eur(s.price)}</b></button>`).join('') || '<p style="padding:14px 0">Le prenotazioni online non sono ancora aperte.</p>'}</div></section>
-  ${sv ? `<section class="step" id="stepDay"><h2>Quale giorno?</h2>${calendar(st.month, (d, n) => st.slots[d] ? `<button id="d${d}" class="nail on${st.day === d ? ' sel' : ''}" data-a="day" data-v="${d}" aria-pressed="${st.day === d}" aria-label="${long(d)}">${n}</button>` : `<span class="nail" aria-label="${long(d)}, nessun posto">${n}</span>`, first(today), first(add(today, i.days_ahead)))}<p class="soft">${Object.keys(st.slots).some(d => first(d) === st.month) ? 'I giorni smaltati hanno posto.' : 'Nessun posto libero in questo mese. Prova il prossimo.'}</p></section>` : ''}
-  ${st.day ? `<section class="step" id="stepTime"><h2>A che ora?</h2><p>${cap(long(st.day))}</p>${am.length ? '<b>Mattina</b>' + timesHtml(am) : ''}${pm.length ? '<b>Pomeriggio</b>' + timesHtml(pm) : ''}${st.time == null ? `<p class="err" role="alert">${st.err}</p>` : ''}</section>` : ''}
-  ${st.time != null ? `<section class="step" id="stepForm"><h2>A nome di chi?</h2><form id="fm" novalidate>
+  ${sv ? `<section class="step" id="stepDay"><h2>Quale giorno?</h2>${calendar(st.month, (d, n) => st.slots[d] ? `<button id="d${d}" class="nail on${st.day === d ? ' sel' : ''}" data-a="day" data-v="${d}" aria-pressed="${st.day === d}" aria-label="${long(d)}">${n}</button>` : `<span class="nail" aria-label="${long(d)}, nessun posto">${n}</span>`, first(today), first(add(today, i.days_ahead)))}${st.err && !st.day ? `<p class="err" role="alert">${st.err}</p><div><button class="alt" id="ret" data-a="service" data-v="${st.sv}">Riprova</button></div>` : `<p class="soft" role="status">${st.load ? 'Cerco i posti liberi…' : Object.keys(st.slots).length ? 'I giorni smaltati hanno posto.' : st.month < first(add(today, i.days_ahead)) ? 'Nessun posto libero in questo mese. Prova il prossimo.' : 'Nessun posto libero per ora. Scrivi a Giusy su Instagram.'}</p>`}</section>` : ''}
+  ${st.day && !st.load ? `<section class="step" id="stepTime"><h2>A che ora?</h2><p>${cap(long(st.day))}</p>${am.length ? '<b>Mattina</b>' + timesHtml(am) : ''}${pm.length ? '<b>Pomeriggio</b>' + timesHtml(pm) : ''}${st.time == null ? `<p class="err" role="alert">${st.err}</p>` : ''}</section>` : ''}
+  ${st.time != null && !st.load ? `<section class="step" id="stepForm"><h2>A nome di chi?</h2><form id="fm" novalidate>
   <label>Nome e cognome<input id="nome" autocomplete="name" maxlength="80" value="${esc(st.f.nome)}"></label>
   <label>Telefono<input id="tel" type="tel" autocomplete="tel" maxlength="20" value="${esc(st.f.tel)}"></label>
   <label>Note per Giusy (facoltative)<textarea id="note" rows="2" maxlength="500" placeholder="Per esempio: colore, forma, un'unghia rotta">${esc(st.f.note)}</textarea></label>
@@ -208,7 +210,8 @@ function client() {
   </div></main>` + foot;
 }
 
-/*AG*/const ranges = (r, key) => `<div class="rg" data-rg="${key}">${r.map(([a, z], k) => `<div class="r"><input type="time" step="300" aria-label="Dalle" value="${hhmm(a)}"><span>–</span><input type="time" step="300" aria-label="Alle" value="${hhmm(z)}"><button type="button" data-a="rdel" data-v="${key}:${k}" aria-label="Togli fascia">×</button></div>`).join('') || '<span class="soft" style="line-height:44px">Chiuso</span>'}<div><button type="button" class="lnk" data-a="radd" data-v="${key}">${r.length ? 'Aggiungi fascia' : 'Apri questo giorno'}</button></div></div>`;
+/*AG*/const pushBar = () => DEMO || st.push === 'on' || !st.push ? '' : `<div class="mine"><span>${{ off: '<b>Avvisi sul telefono spenti.</b> Attivali per sapere subito quando una cliente prenota.', home: '<b>Per ricevere gli avvisi</b> aggiungi l\'agenda alla schermata Home (Condividi, poi Aggiungi alla schermata Home) e aprila da lì.', negato: '<b>Avvisi bloccati.</b> Consentili nelle impostazioni del telefono, alla voce Notifiche.', no: 'Questo browser non può ricevere avvisi.' }[st.push]}</span>${st.push === 'off' ? '<button class="btn" id="pon" data-a="pushon">Attiva avvisi</button>' : ''}</div>`;
+const ranges = (r, key) => `<div class="rg" data-rg="${key}">${r.map(([a, z], k) => `<div class="r"><input type="time" step="300" aria-label="Dalle" value="${hhmm(a)}"><span>–</span><input type="time" step="300" aria-label="Alle" value="${hhmm(z)}"><button type="button" data-a="rdel" data-v="${key}:${k}" aria-label="Togli fascia">×</button></div>`).join('') || '<span class="soft" style="line-height:44px">Chiuso</span>'}<div><button type="button" class="lnk" data-a="radd" data-v="${key}">${r.length ? 'Aggiungi fascia' : 'Apri questo giorno'}</button></div></div>`;
 const readR = key => [...document.querySelectorAll(`[data-rg="${key}"] .r`)].map(x => [...x.querySelectorAll('input')].map(i => i.value ? toMin(i.value) : NaN));
 
 function agenda() {
@@ -219,7 +222,7 @@ function agenda() {
   if (st.tab === 'agenda') {
     const by = {}; a.bookings.forEach(b => (by[b.day] ??= []).push(b));
     const R = a.special[st.aday] || a.week[dow(st.aday)], req = a.bookings.filter(b => b.status === 'richiesta' && b.day >= today);
-    h += `${req.length ? `<div class="mine"><span><b>${req.length === 1 ? 'Una richiesta' : req.length + ' richieste'} da accettare</b></span><button class="lnk" id="rq" data-a="aday" data-v="${req[0].day}">Vai alla prima</button></div>` : ''}<div class="two"><div>${calendar(st.month, (d, n) => { const op = (a.special[d] || a.week[dow(d)]).length, c = by[d]?.length; return `<button id="a${d}" class="nail ${op ? 'on' : 'shut'}${st.aday === d ? ' sel' : ''}" data-a="aday" data-v="${d}" aria-pressed="${st.aday === d}" aria-label="${long(d)}, ${op ? 'aperto' : 'chiuso'}, ${c || 0} appuntamenti">${n}${c ? `<em>${c}</em>` : ''}</button>` }, '2000-01-01', '2999-01-01')}<p class="soft" style="margin-top:14px">Sotto il giorno c'è il numero di appuntamenti. I giorni non smaltati sono chiusi.</p></div>
+    h += `${req.length ? `<div class="mine"><span><b>${req.length === 1 ? 'Una richiesta' : req.length + ' richieste'} da accettare</b></span><button class="lnk" id="rq" data-a="aday" data-v="${req[0].day}">Vai alla prima</button></div>` : ''}${pushBar()}<div class="two"><div>${calendar(st.month, (d, n) => { const op = (a.special[d] || a.week[dow(d)]).length, c = by[d]?.length; return `<button id="a${d}" class="nail ${op ? 'on' : 'shut'}${st.aday === d ? ' sel' : ''}" data-a="aday" data-v="${d}" aria-pressed="${st.aday === d}" aria-label="${long(d)}, ${op ? 'aperto' : 'chiuso'}, ${c || 0} appuntamenti">${n}${c ? `<em>${c}</em>` : ''}</button>` }, '2000-01-01', '2999-01-01')}<p class="soft" style="margin-top:14px">Sotto il giorno c'è il numero di appuntamenti. I giorni non smaltati sono chiusi.</p></div>
     <section class="day" id="giorno"><div><h2>${cap(long(st.aday))}</h2><p class="soft" style="margin-top:6px">${R.length ? 'Aperto ' + R.map(([x, z]) => hm(x) + '–' + hm(z)).join(' e ') : 'Chiuso'}${a.special[st.aday] ? ' (solo per questo giorno)' : ''}</p></div>
     <div class="row"><button class="btn" id="new" data-a="new">Aggiungi appuntamento</button><button class="alt" id="dh" data-a="dayhours" style="min-height:50px">Cambia orari del giorno</button></div>
     <div>${(by[st.aday] || []).map(b => `<article class="ap"><time>${hm(b.start)}<span>${hm(b.end)}</span></time><div><b>${esc(b.name)}</b>${b.status === 'richiesta' ? '<span class="tag">Da accettare</span>' : ''}<br>${esc(b.service)}${b.note ? `<br><span class="soft">${esc(b.note)}</span>` : ''}<div class="row">${b.status === 'richiesta' ? `<button class="lnk" data-a="accept" data-v="${b.id}">Accetta</button>` : ''}${b.phone ? `<a class="lnk" href="tel:${esc(b.phone)}">${esc(b.phone)}</a><a class="lnk" target="_blank" rel="noopener" href="https://wa.me/${b.phone.length <= 10 ? '39' : ''}${esc(b.phone)}">WhatsApp</a>` : ''}<button class="lnk" data-a="move" data-v="${b.id}">Sposta</button><button class="lnk danger" data-a="del" data-v="${b.id}">Annulla</button></div></div></article>`).join('') || '<p style="padding:14px 0;border-top:1px solid var(--line)">Nessun appuntamento in questo giorno.</p>'}</div></section></div>`;
@@ -228,7 +231,7 @@ function agenda() {
   <section class="sec"><div><h2>Ferie e chiusure</h2><p class="soft" style="margin-top:6px">Gli appuntamenti già presi restano in agenda: spostali o annullali tu.</p></div><form id="fer"><div class="pair"><label>Dal<input type="date" id="fd" min="${today}"></label><label>Al<input type="date" id="ft" min="${today}"></label></div><div><button class="btn" id="fb">Chiudi questi giorni</button></div></form>
   <div>${Object.keys(a.special).filter(d => d >= today).sort().map(d => `<div class="row" style="justify-content:space-between;border-top:1px solid var(--line)"><span>${cap(long(d))}: ${a.special[d].length ? a.special[d].map(([x, z]) => hm(x) + '–' + hm(z)).join(' e ') : 'chiuso'}</span><button class="lnk" data-a="unday" data-v="${d}">Togli</button></div>`).join('')}</div></section>`;
   if (st.tab === 'servizi') h += `<section class="sec" style="gap:0"><h2 style="margin-bottom:18px">Servizi</h2>${[...a.services, { id: 0, name: '', minutes: 60, price: null, active: true }].map(s => `<form class="sed" data-sv="${s.id}">${s.id ? '' : '<h3>Nuovo servizio</h3>'}<label>Nome<input name="n" maxlength="80" value="${esc(s.name)}"></label><div class="pair"><label>Durata in minuti<input name="m" type="number" inputmode="numeric" min="5" max="600" step="5" value="${s.minutes}"></label><label>Prezzo in € (facoltativo)<input name="p" type="number" inputmode="decimal" min="0" step="0.5" value="${s.price ?? ''}"></label></div><div class="row" style="justify-content:space-between"><label class="ck"><input type="checkbox" name="v"${s.active ? ' checked' : ''}><span>Prenotabile online</span></label><button class="alt">${s.id ? 'Salva' : 'Aggiungi servizio'}</button></div></form>`).join('')}</section>`;
-  if (st.tab === 'regole') { const s = a.settings, n = (k, l, mn, mx) => `<label>${l}<input name="${k}" type="number" inputmode="numeric" min="${mn}" max="${mx}" value="${s[k]}"></label>`; h += `<section class="sec"><h2>Regole di prenotazione</h2><form id="set"><label class="ck"><input type="checkbox" name="auto_confirm"${s.auto_confirm ? ' checked' : ''}><span>Conferma da sola gli appuntamenti. Se la togli, li accetti tu uno per uno.</span></label>${n('buffer_min', 'Minuti di stacco tra una cliente e l\'altra', 0, 120)}${n('step_min', 'Proponi un orario ogni (minuti)', 5, 120)}${n('notice_hours', 'Anticipo minimo per prenotare (ore)', 0, 720)}${n('cancel_hours', 'Si può annullare fino a (ore prima)', 0, 720)}${n('days_ahead', 'Si può prenotare fino a (giorni avanti)', 1, 365)}${n('max_per_phone', 'Appuntamenti aperti per ogni numero', 1, 20)}<label>Indirizzo, visibile solo dopo la conferma<input name="address" maxlength="200" value="${esc(s.address)}"></label><div><button class="btn">Salva regole</button></div></form></section>` }
+  if (st.tab === 'regole') { const s = a.settings, n = (k, l, mn, mx) => `<label>${l}<input name="${k}" type="number" inputmode="numeric" min="${mn}" max="${mx}" value="${s[k]}"></label>`; h += `<section class="sec"><h2>Regole di prenotazione</h2><form id="set"><label class="ck"><input type="checkbox" name="auto_confirm"${s.auto_confirm ? ' checked' : ''}><span>Conferma da sola gli appuntamenti. Se la togli, li accetti tu uno per uno.</span></label>${n('buffer_min', 'Minuti di stacco tra una cliente e l\'altra', 0, 120)}${n('step_min', 'Proponi un orario ogni (minuti)', 5, 120)}${n('notice_hours', 'Anticipo minimo per prenotare (ore)', 0, 720)}${n('cancel_hours', 'Si può annullare fino a (ore prima)', 0, 720)}${n('days_ahead', 'Si può prenotare fino a (giorni avanti)', 1, 365)}${n('max_per_phone', 'Appuntamenti aperti per ogni numero', 1, 20)}<label>Indirizzo, visibile solo dopo la conferma<input name="address" maxlength="200" value="${esc(s.address)}"></label><div><button class="btn">Salva regole</button></div></form></section>${st.push === 'on' ? '<section class="sec"><h2>Avvisi sul telefono</h2><p>Attivi su questo dispositivo: ricevi una notifica quando una cliente prenota o annulla.</p><div class="row"><button class="alt" data-a="pushtest">Manda un avviso di prova</button><button class="lnk" data-a="pushoff">Disattiva</button></div></section>' : ''}` }
   return h + '</main>';
 }
 
@@ -242,16 +245,18 @@ function agenda() {
 const go = id => requestAnimationFrame(() => $(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'start' }));
 let tt; const toast = t => { $('toast').textContent = t; clearTimeout(tt); tt = setTimeout(() => $('toast').textContent = '', 3200) };
 let seq = 0;
-async function loadSlots() { const me = ++seq, a = st.month < today ? today : st.month, r = await api('pub_slots', { p_service: st.sv, p_from: a, p_to: last(st.month) }); if (me === seq) { st.slots = r; if (st.day && first(st.day) === st.month && !r[st.day]) st.day = st.time = null } }
+async function loadSlots() { const me = ++seq; st.load = true; st.slots = {}; render(); try { return await getSlots(me) } finally { if (me === seq) st.load = false } }
+async function getSlots(me) { const a = st.month < today ? today : st.month, r = await api('pub_slots', { p_service: st.sv, p_from: a, p_to: last(st.month) }); if (me === seq) { st.slots = r; if (st.day && first(st.day) === st.month && !r[st.day]) st.day = st.time = null; return true } return false }
 async function loadClient() {
-  st.info = await api('pub_info');
-  st.mine = null; const t = store.get('giusy-mio');
-  if (t) { const b = await api('pub_booking', { p_token: t }); if (b && b.status !== 'annullata' && b.day >= today) st.mine = b }
+  const [i, ...l] = await Promise.all([api('pub_info'), ...tokens().map(t => api('pub_booking', { p_token: t }))]);
+  st.info = i; st.mine = l.filter(b => b && b.status !== 'annullata' && b.day >= today).sort((a, b) => abs(a.day, a.start) - abs(b.day, b.start)); store.set('giusy-mio', st.mine.map(b => b.token)); store.set('giusy-vista', { info: st.info, mine: st.mine });
 }
-async function loadAdm() { if (!ses) return; const lo = st.month < today ? st.month : first(today), hi = st.month > nextM(first(today), 12) ? st.month : nextM(first(today), 12); st.ad = await api('adm_data', { p_from: lo, p_to: last(hi) }); st.week = structuredClone(st.ad.week) }
+async function loadAdm() { if (!ses) return; const lo = st.month < today ? st.month : first(today), hi = st.month > nextM(first(today), 12) ? st.month : nextM(first(today), 12); st.ad = await api('adm_data', { p_from: lo, p_to: last(hi) }); st.week = structuredClone(st.ad.week); if (!st.push) pushState().catch(e => { console.error(e); st.push = 'off' }).then(render) }
 async function show(v) {
-  st.view = v; st.err = ''; st.month = first(v === 'agenda' ? st.aday : today); st.day = st.time = st.sv = st.done = null; render(); scrollTo(0, 0);
-  try { v === 'agenda' ? await loadAdm() : await loadClient() } catch (e) { fail(e); return } render();
+  st.view = v; st.err = ''; st.month = first(v === 'agenda' ? st.aday : today); st.day = st.time = st.sv = st.done = null;
+  if (v === 'cliente') { const c = store.get('giusy-vista'); if (c) { st.info = c.info; st.mine = [].concat(c.mine || []).filter(b => b.day >= today && tokens().includes(b.token)) } }
+  render(); scrollTo(0, 0); const had = v === 'cliente' && st.info, was = had && JSON.stringify([st.info, st.mine]);
+  try { v === 'agenda' ? await loadAdm() : await loadClient() } catch (e) { if (!had) fail(e); return } if (!had || was !== JSON.stringify([st.info, st.mine])) render();
 }
 const fail = e => { if (['sessione', 'non_autorizzata'].includes(e.message)) setSes(null); st.err = msg(e); render() };
 const dlg = h => { $('dlgin').innerHTML = h; if (!$('dlg').open) $('dlg').showModal() }, close = () => $('dlg').open && $('dlg').close();
@@ -260,14 +265,14 @@ const X = '<button type="button" class="alt" data-a="close" style="min-height:50
 async function adm(n, a, ok) { try { for (const x of [].concat(a)) await api(n, x); await loadAdm(); st.err = ''; close(); render(); toast(ok); return true } catch (e) { const d = $('dlg').open && $('derr'); if (d) d.textContent = msg(e); else fail(e); if (!d && st.ad) toast(msg(e)) } }
 
 const A = {
-  async service(v) { st.sv = +v; st.err = ''; st.time = null; await loadSlots(); if (!Object.keys(st.slots).length && st.month < first(add(today, st.info.days_ahead))) { st.month = nextM(st.month, 1); await loadSlots() } render(); go('stepDay') },
-  async month(v) { st.month = nextM(st.month, +v); if (st.view === 'agenda') await loadAdm(); else { st.day = st.time = null; await loadSlots() } render() },
+  async service(v) { st.sv = +v; st.err = ''; st.time = null; const p = loadSlots(); go('stepDay'); if (!await p) return; if (!Object.keys(st.slots).length && st.month < first(add(today, st.info.days_ahead))) { st.month = nextM(st.month, 1); if (!await loadSlots()) return } render() },
+  async month(v) { st.month = nextM(st.month, +v); if (st.view === 'agenda') await loadAdm(); else { st.day = st.time = null; st.err = ''; if (!await loadSlots()) return } render() },
   day(v) { st.day = v; st.time = null; st.err = ''; render(); go('stepTime') },
   time(v) { st.time = +v; st.err = ''; render(); go('stepForm') },
-  async again() { st.done = st.sv = st.day = st.time = null; st.err = ''; st.month = first(today); await loadClient(); render(); scrollTo(0, 0) },
-  see() { st.done = st.mine; st.err = ''; render(); go('fatto') },
+  async again() { st.done = st.sv = st.day = st.time = null; st.err = ''; st.month = first(today); render(); scrollTo(0, 0); try { await loadClient(); render() } catch { } },
+  see(v) { st.done = st.mine[v]; st.err = ''; render(); go('fatto') },
   cancel() { dlg(`<h2>Annullare l'appuntamento?</h2><p>${cap(long(st.done.day))}, ore ${hm(st.done.start)}. L'orario torna libero per le altre.</p><p class="err" id="derr" role="alert"></p><div class="row"><button class="btn" data-a="cancelok">Annulla appuntamento</button><button class="alt" data-a="close" style="min-height:50px">Tieni appuntamento</button></div>`) },
-  async cancelok() { try { st.done = await api('pub_cancel', { p_token: st.done.token }); store.set('giusy-mio', null); st.mine = null; close(); render() } catch (e) { $('derr').textContent = msg(e) } },
+  async cancelok() { try { st.done = await api('pub_cancel', { p_token: st.done.token }); store.set('giusy-mio', tokens().filter(t => t !== st.done.token)); st.mine = st.mine.filter(b => b.token !== st.done.token); close(); render() } catch (e) { $('derr').textContent = msg(e) } },
   privacy() { dlg(`<h2>Privacy</h2><p><b>Bozza da completare e far controllare prima di pubblicare.</b></p><p>Nome, telefono e note li riceve solo Giusy, titolare dell'attività, per gestire l'appuntamento. Non vengono usati per pubblicità né passati ad altri, salvo chi fornisce il servizio tecnico che conserva l'agenda.</p><p>Puoi chiedere di vedere, correggere o cancellare i tuoi dati scrivendo a Giusy. Nelle note non scrivere informazioni sulla salute.</p><p class="soft">Da aggiungere: dati del titolare, contatto, tempi di conservazione, fornitori.</p><div>${X}</div>`) },
   close, tab(v) { st.tab = v; st.err = ''; st.week = st.ad && structuredClone(st.ad.week); render() },
   aday(v) { st.aday = v; st.month = first(v); st.err = ''; render(); if (innerWidth < 820) go('giorno') },
@@ -284,6 +289,30 @@ const A = {
   saveweek() { const w = [1, 2, 3, 4, 5, 6, 7].map(d => ({ p_dow: d, p_ranges: readR('w' + d) })); w.forEach(x => st.week[x.p_dow] = x.p_ranges); if (w.some(x => { let p = 0; return x.p_ranges.some(([a, z]) => { const bad = !(a >= p && z > a); p = z; return bad }) })) return fail(new Error('orari_non_validi')); return adm('adm_week', w, 'Orari salvati') },
   logout() { setSes(null); st.ad = null; render() }
 };
+// ===== Avvisi (notifiche) =====
+const IOS = /iPhone|iPad/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+async function pushState() {
+  if (DEMO || PAGE !== 'agenda') return;
+  if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) { st.push = IOS ? 'home' : 'no'; return }
+  if (Notification.permission === 'denied') { st.push = 'negato'; return }
+  const g = await navigator.serviceWorker.register('sw.js'), s = await g.pushManager.getSubscription();
+  st.push = s && Notification.permission === 'granted' ? 'on' : 'off';
+  if (st.push === 'on') await pushSave(s);
+}
+const pushSave = s => { const j = s.toJSON(); return api('adm_push_add', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth }) };
+Object.assign(A, {
+  async pushon() {
+    try {
+      if (await Notification.requestPermission() !== 'granted') { st.push = Notification.permission === 'denied' ? 'negato' : 'off'; return render() }
+      const k = await api('adm_push_key'), d = x => atob(x.replace(/-/g, '+').replace(/_/g, '/')), key = Uint8Array.from('\x04' + d(k.x) + d(k.y), c => c.charCodeAt(0));
+      const g = await navigator.serviceWorker.ready;
+      await pushSave(await g.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+      st.push = 'on'; render(); await api('adm_push_test'); toast('Avvisi attivi: ne arriva uno di prova');
+    } catch (e) { console.error(e); toast('Attivazione non riuscita. Riprova.') }
+  },
+  async pushtest() { await api('adm_push_test'); toast('Avviso di prova inviato') },
+  async pushoff() { const s = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (s) { await api('adm_push_del', { p_endpoint: s.endpoint }); await s.unsubscribe() } st.push = 'off'; render(); toast('Avvisi disattivati') }
+});
 const drawDh = () => dlg(`<h2>${cap(long(st.aday))}</h2><p>Vale solo per questo giorno.</p>${ranges(st.dh, 'd')}<p class="err" id="derr" role="alert"></p><div class="row"><button class="btn" data-a="savedh">Salva orari del giorno</button>${X}</div>${st.ad.special[st.aday] ? `<div><button class="lnk" data-a="unday" data-v="${st.aday}">Torna agli orari normali</button></div>` : ''}`);
 const setR = (k, r) => { if (k === 'd') { st.dh = r; drawDh() } else { for (let d = 1; d < 8; d++) st.week[d] = readR('w' + d); st.week[k[1]] = r; render() } };
 document.addEventListener('click', async e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; try { await A[b.dataset.a](b.dataset.v) } catch (x) { fail(x) } });
@@ -291,13 +320,13 @@ document.addEventListener('input', e => { const i = e.target.id; if (i in st.f) 
 document.addEventListener('change', e => { if (e.target.id === 'ns') $('nm').value = e.target.value });
 document.addEventListener('submit', async e => {
   e.preventDefault(); const f = e.target, v = i => $(i).value;
-  if (f.id === 'login') { try { await auth('password', { email: v('email'), password: v('pwd') }); st.err = ''; await loadAdm(); render() } catch (x) { fail(x) } }
+  if (f.id === 'login') { try { await auth('password', { email: v('email'), password: v('pwd') }); st.err = ''; await loadAdm(); render() } catch (x) { const m = v('email'); fail(x); if ($('email')) $('email').value = m } }
   if (f.id === 'fm') {
     if (st.busy) return; if (st.f.nome.trim().length < 2) return fail(new Error('nome_mancante')), $('nome').focus();
     if (st.f.tel.replace(/\D/g, '').length < 8) return fail(new Error('telefono_non_valido')), $('tel').focus();
     if (!st.f.solo) { st.err = 'Conferma che vieni senza accompagnatori.'; return render(), $('solo').focus() }
     st.busy = true; st.err = ''; render();
-    try { st.done = await api('pub_book', { p_service: st.sv, p_day: st.day, p_start: st.time, p_name: st.f.nome, p_phone: st.f.tel, p_note: st.f.note }); store.set('giusy-mio', st.done.token); st.mine = st.done; st.busy = false; st.f.note = ''; st.f.solo = false; render(); $('fatto').focus({ preventScroll: true }); go('fatto') }
+    try { st.done = await api('pub_book', { p_service: st.sv, p_day: st.day, p_start: st.time, p_name: st.f.nome, p_phone: st.f.tel, p_note: st.f.note }); store.set('giusy-mio', [...tokens(), st.done.token]); st.mine = [...st.mine, st.done]; st.busy = false; st.f.note = ''; st.f.solo = false; render(); $('fatto').focus({ preventScroll: true }); go('fatto') }
     catch (x) { st.busy = false; if (x.message === 'orario_occupato') { st.time = null; const d = st.day; await loadSlots().catch(() => { }); st.err = msg(x); render(); go(st.day === d ? 'stepTime' : 'stepDay'); if (!st.day) toast(msg(x)) } else fail(x) }
   }
   if (f.id === 'nf') { const s = $('ns'), n = s.options[s.selectedIndex].text; await adm('adm_book', { p_day: v('nd'), p_start: toMin(v('nt')), p_minutes: +v('nm'), p_service: n, p_name: v('nn').trim() || (n === 'Impegno personale' ? 'Impegno' : 'Senza nome'), p_phone: v('np'), p_note: '' }, 'Appuntamento aggiunto') }
@@ -311,7 +340,13 @@ $('sfondo').innerHTML = LAV.map((f, k) => `<img alt="" src="${f}" style="animati
 $('goC').onclick = () => show('cliente'); $('goA').onclick = () => show('agenda');
 // L'agenda si aggiorna quando Giusy la riapre e ogni minuto mentre la guarda.
 const fresh = async () => { if (st.view === 'agenda' && st.tab === 'agenda' && ses && st.ad && !$('dlg').open && !document.hidden) try { await loadAdm(); render() } catch { } };
-document.addEventListener('visibilitychange', fresh); setInterval(fresh, 6e4);
+document.addEventListener('visibilitychange', fresh);
+let left = 0;
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { left = Date.now(); return }
+  if (nowRome().day !== today) return location.reload();
+  if (st.view !== 'agenda' && st.sv && !st.done && !st.busy && st.time == null && Date.now() - left > 6e4) try { if (await loadSlots()) render() } catch (e) { fail(e) }
+}); setInterval(fresh, 6e4);
 show(st.view);
 }
 </script>
