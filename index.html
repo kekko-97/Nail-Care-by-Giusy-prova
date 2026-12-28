@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>Nail Care by Giusy</title>
+<title>Nail Care by Giusy</title><meta name="robots" content="noindex">
 <meta name="claude:search" content="Pagina di prenotazione per una nail artist: la cliente sceglie servizio, giorno e orario libero e conferma. Calendario con giorni a forma di unghia, colori prugna e rosa cipria.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#5c1f4c">
@@ -124,6 +124,7 @@ dialog::backdrop{background:#2f1027b0}dialog>div{display:grid;gap:16px}
 </head>
 <body>
 <div id="demo" hidden><button id="goC"></button><button id="goA"></button></div>
+<p style="background:#2f1027;color:#fff;padding:8px 16px;font-size:14px;text-align:center">Pagina di prova: orari e prezzi non sono reali</p>
 <div id="sfondo" aria-hidden="true" hidden></div>
 <div id="app"></div>
 <dialog id="dlg" aria-label="Finestra"><div id="dlgin"></div></dialog>
@@ -186,7 +187,7 @@ function client() {
   const i = st.info, sv = i?.services.find(s => s.id === st.sv), l = st.slots[st.day] || [], am = l.filter(t => t < 780), pm = l.filter(t => t >= 780);
   const top = `<header class="top"><div><section><h1>Nail Care by Giusy</h1><p>Prenota il tuo appuntamento a Palagianello: scegli il servizio, il giorno e l'ora.</p></section></div></header>`;
   const foot = `<footer><div class="soft"><span>Palagianello (TA). Instagram: <a class="lnk" href="https://www.instagram.com/nailcareby_giusy/" target="_blank" rel="noopener">@nailcareby_giusy</a></span><button class="lnk" id="pv" data-a="privacy">Privacy</button></div></footer>`;
-  if (!i) return top + `<main><p class="${st.err ? 'err' : 'soft'}">${st.err || 'Carico gli orari…'}</p></main>`;
+  if (!i) return top + `<main><div class="step" style="max-width:480px"><p class="${st.err ? 'err' : 'soft'}">${st.err || 'Carico gli orari…'}</p></div></main>`;
   if (st.done) {
     const b = st.done, no = b.status === 'annullata';
     return top + `<main><div class="ok" id="fatto" tabindex="-1"><h2>${no ? 'Appuntamento annullato' : b.status === 'richiesta' ? 'Richiesta inviata' : 'Appuntamento confermato'}</h2>
